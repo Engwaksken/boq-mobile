@@ -142,6 +142,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hwChange => 'Change';
 
   @override
+  String get hwNoPreviousPrice => 'No previous price';
+
+  @override
   String get hwDetails => 'Details';
 
   @override

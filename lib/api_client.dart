@@ -2961,7 +2961,8 @@ class PriceHistorySummary {
   /// Reads both the comparison keys (lowest, change_percent, ...) and the
   /// history endpoint's keys (lowest_price, price_change_percent, ...).
   factory PriceHistorySummary.fromJson(Map<String, dynamic> json) {
-    final changePercent = jsonDouble(
+    // Null when the server has no earlier price to compare with.
+    final changePercent = jsonDoubleOrNull(
       json['change_percent'] ?? json['price_change_percent'],
     );
     return PriceHistorySummary(
@@ -2969,13 +2970,13 @@ class PriceHistorySummary {
       lowest: jsonDouble(json['lowest'] ?? json['lowest_price']),
       highest: jsonDouble(json['highest'] ?? json['highest_price']),
       average: jsonDouble(json['average'] ?? json['average_price']),
-      change: jsonDouble(json['change'] ?? json['price_change']),
+      change: jsonDoubleOrNull(json['change'] ?? json['price_change']),
       changePercent: changePercent,
       trend:
           jsonStringOrNull(json['trend']) ??
-          (changePercent > 0
+          ((changePercent ?? 0) > 0
               ? 'rising'
-              : changePercent < 0
+              : (changePercent ?? 0) < 0
               ? 'falling'
               : 'stable'),
     );
@@ -2984,8 +2985,9 @@ class PriceHistorySummary {
   final double lowest;
   final double highest;
   final double average;
-  final double change;
-  final double changePercent;
+  /// Null when there is no previous price (no baseline), never a fake 0.
+  final double? change;
+  final double? changePercent;
   final String trend;
 }
 

@@ -320,6 +320,12 @@ abstract class AppLocalizations {
   /// **'Change'**
   String get hwChange;
 
+  /// No description provided for @hwNoPreviousPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'No previous price'**
+  String get hwNoPreviousPrice;
+
   /// No description provided for @hwDetails.
   ///
   /// In en, this message translates to:
