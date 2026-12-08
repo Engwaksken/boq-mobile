@@ -142,6 +142,9 @@ class AppLocalizationsLg extends AppLocalizations {
   String get hwChange => 'Change';
 
   @override
+  String get hwNoPreviousPrice => 'Tewali bbeeyi ya mabega';
+
+  @override
   String get hwDetails => 'Details';
 
   @override

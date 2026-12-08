@@ -44,6 +44,7 @@
   "hwHighest": "Highest",
   "hwAverage": "Average",
   "hwChange": "Change",
+  "hwNoPreviousPrice": "No previous price",
   "hwDetails": "Details",
   "hwBrand": "Brand",
   "hwSpec": "Spec",

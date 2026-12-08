@@ -1269,7 +1269,8 @@ class HardwarePriceDetailPage extends StatelessWidget {
       item.supplier,
       item.location,
     ].where((s) => s.isNotEmpty).join(' · ');
-    final changeUp = summary.changePercent >= 0;
+    final changePercent = summary.changePercent;
+    final changeUp = (changePercent ?? 0) >= 0;
     return Card(
       child: Padding(
         padding: AppSpacing.card,
@@ -1376,8 +1377,14 @@ class HardwarePriceDetailPage extends StatelessWidget {
                 _stat(
                   context,
                   l10n.hwChange,
-                  '${changeUp ? '+' : ''}${summary.changePercent.toStringAsFixed(1)}%',
-                  changeUp ? AppColors.danger : AppColors.success,
+                  changePercent == null
+                      ? l10n.hwNoPreviousPrice
+                      : '${changeUp ? '+' : ''}${changePercent.toStringAsFixed(1)}%',
+                  changePercent == null
+                      ? AppColors.info
+                      : changeUp
+                      ? AppColors.danger
+                      : AppColors.success,
                 ),
               ],
             ),
