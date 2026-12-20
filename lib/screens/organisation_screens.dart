@@ -194,7 +194,11 @@ class _ExpensesPageState extends State<ExpensesPage> {
                     _reload();
                   },
                 ),
-                ExpenseOutboxPanel(api: widget.api, onSent: _reload),
+                OutboxPanel(
+                  api: widget.api,
+                  kinds: const {OutboxKind.expense},
+                  onSent: _reload,
+                ),
                 FutureBuilder<List<Map<String, dynamic>>>(
                   future: _projects,
                   builder: (context, snapshot) {
@@ -250,154 +254,6 @@ class _ExpensesPageState extends State<ExpensesPage> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Expenses recorded offline and not yet sent, with "Send now" and delete.
-/// Hidden when nothing is waiting.
-class ExpenseOutboxPanel extends StatefulWidget {
-  const ExpenseOutboxPanel({super.key, required this.api, this.onSent});
-  final ApiClient api;
-  final VoidCallback? onSent;
-
-  @override
-  State<ExpenseOutboxPanel> createState() => _ExpenseOutboxPanelState();
-}
-
-class _ExpenseOutboxPanelState extends State<ExpenseOutboxPanel> {
-  late Future<List<OutboxEntry>> _entries = _load();
-  bool _sending = false;
-
-  Future<List<OutboxEntry>> _load() =>
-      ExpenseOutbox.entries(userId: widget.api.userId);
-
-  void _changed() {
-    if (!mounted) return;
-    final entries = _load();
-    setState(() {
-      _entries = entries;
-    });
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    ExpenseOutbox.changes.addListener(_changed);
-  }
-
-  @override
-  void dispose() {
-    ExpenseOutbox.changes.removeListener(_changed);
-    super.dispose();
-  }
-
-  Future<void> _sendNow() async {
-    final l = AppLocalizations.of(context)!;
-    final messenger = ScaffoldMessenger.of(context);
-    setState(() => _sending = true);
-    try {
-      final report = await ExpenseSync.run(widget.api, retryRefused: true);
-      if (report.sent > 0) {
-        widget.onSent?.call();
-        messenger.showSnackBar(
-          SnackBar(content: Text(l.outboxSent(report.sent))),
-        );
-      } else if (report.offline) {
-        messenger.showSnackBar(SnackBar(content: Text(l.outboxStillOffline)));
-      }
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
-  }
-
-  Future<void> _delete(OutboxEntry entry) async {
-    final l = AppLocalizations.of(context)!;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l.outboxDeleteTitle),
-        content: Text(l.outboxDeleteBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l.commonDelete),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) await ExpenseOutbox.remove(entry.id);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context)!;
-    final scheme = Theme.of(context).colorScheme;
-    return FutureBuilder<List<OutboxEntry>>(
-      future: _entries,
-      builder: (context, snapshot) {
-        final entries = snapshot.data ?? const <OutboxEntry>[];
-        if (entries.isEmpty) return const SizedBox.shrink();
-        return Card(
-          key: const Key('expense-outbox'),
-          margin: const EdgeInsets.only(bottom: 12),
-          color: scheme.secondaryContainer,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.cloud_upload_outlined),
-                  title: Text(l.outboxWaiting(entries.length)),
-                  trailing: _sending
-                      ? const SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : TextButton(
-                          onPressed: _sendNow,
-                          child: Text(l.outboxSendNow),
-                        ),
-                ),
-                for (final entry in entries)
-                  ListTile(
-                    dense: true,
-                    title: Text(
-                      '${entry.summary['description'] ?? ''}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      '${entry.summary['project'] ?? ''} · '
-                      '${entry.summary['purchase_date'] ?? ''} · '
-                      '${entry.summary['currency'] ?? ''} ${entry.summary['total'] ?? ''}\n'
-                      '${entry.failed
-                          ? l.outboxRefused(entry.error!)
-                          : entry.expenseId != null
-                          ? l.outboxReceiptPending
-                          : l.outboxWaitingStatus}',
-                      style: entry.failed
-                          ? TextStyle(color: scheme.error)
-                          : null,
-                    ),
-                    isThreeLine: true,
-                    trailing: IconButton(
-                      tooltip: l.commonDelete,
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: _sending ? null : () => _delete(entry),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 }
@@ -728,12 +584,12 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
         .map((p) => '${p['name']}')
         .firstOrNull;
     try {
-      await ExpenseOutbox.add(
+      await Outbox.add(
         payload: payload,
         ownerId: widget.api.userId,
-        expenseId: _savedExpenseId,
-        receipt: _receipt?.bytes,
-        receiptName: _receipt?.name,
+        serverId: _savedExpenseId,
+        files: [?_receipt?.bytes],
+        fileNames: [if (_receipt?.bytes != null) _receipt!.name],
         summary: {
           'project': project ?? '${l.orgProject} #$_project',
           'description': '${lines.first['description']}',

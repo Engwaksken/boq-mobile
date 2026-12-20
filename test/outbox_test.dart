@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:boq_mobile/api_client.dart';
-import 'package:boq_mobile/expense_outbox.dart';
+import 'package:boq_mobile/outbox.dart';
 import 'package:boq_mobile/l10n/app_localizations.dart';
 import 'package:boq_mobile/main.dart';
 import 'package:file_picker/file_picker.dart';
@@ -115,19 +115,21 @@ Future<OutboxEntry> _queue({
   String description = 'Cement',
   int? ownerId = 7,
   bool receipt = false,
-}) => ExpenseOutbox.add(
+}) => Outbox.add(
   payload: _payload(description),
   summary: {'description': description, 'project': 'Site A'},
   ownerId: ownerId,
-  receipt: receipt ? Uint8List.fromList([1, 2, 3]) : null,
-  receiptName: receipt ? 'receipt.jpg' : null,
+  files: [
+    if (receipt) Uint8List.fromList([1, 2, 3]),
+  ],
+  fileNames: [if (receipt) 'receipt.jpg'],
 );
 
 bool _isMe(http.Request r) => r.url.path.endsWith('/auth/me');
 
 void main() {
   setUp(() async {
-    ExpenseOutbox.store = MemoryOutboxStore();
+    Outbox.store = MemoryOutboxStore();
   });
 
   test(
@@ -153,14 +155,14 @@ void main() {
       });
       final entry = await _queue(receipt: true);
 
-      final report = await ExpenseSync.run(api);
+      final report = await OutboxSync.run(api);
 
       expect(report.sent, 1);
       expect(posts, hasLength(1));
       expect(posts.single['client_reference'], entry.id);
       expect(posts.single['description'], 'Cement');
       expect(receipts, 1);
-      expect(await ExpenseOutbox.count(), 0);
+      expect(await Outbox.count(), 0);
     },
   );
 
@@ -176,12 +178,12 @@ void main() {
       await _queue(description: 'One');
       await _queue(description: 'Two');
 
-      final report = await ExpenseSync.run(api);
+      final report = await OutboxSync.run(api);
 
       expect(report.offline, isTrue);
       expect(report.sent, 0);
       expect(calls, 1, reason: 'stops after the first network failure');
-      final left = await ExpenseOutbox.entries();
+      final left = await Outbox.entries();
       expect(left, hasLength(2));
       expect(left.every((e) => !e.failed), isTrue);
     },
@@ -201,12 +203,12 @@ void main() {
     await _queue(description: 'Two');
     await _queue(description: 'Three');
 
-    final report = await ExpenseSync.run(api);
+    final report = await OutboxSync.run(api);
 
     expect(report.sent, 1);
     expect(report.throttled, isTrue);
     expect(posts, 2);
-    final left = await ExpenseOutbox.entries();
+    final left = await Outbox.entries();
     expect(left.map((e) => e.payload['description']), ['Two', 'Three']);
     expect(left.every((e) => !e.failed), isTrue);
   });
@@ -222,16 +224,16 @@ void main() {
       });
       await _queue();
 
-      final first = await ExpenseSync.run(api);
+      final first = await OutboxSync.run(api);
       expect(first.refused, 1);
-      final entry = (await ExpenseOutbox.entries()).single;
+      final entry = (await Outbox.entries()).single;
       expect(entry.failed, isTrue);
       expect(entry.error, contains('project'));
 
-      await ExpenseSync.run(api);
+      await OutboxSync.run(api);
       expect(posts, 1, reason: 'automatic rounds skip refused entries');
 
-      await ExpenseSync.run(api, retryRefused: true);
+      await OutboxSync.run(api, retryRefused: true);
       expect(posts, 2);
     },
   );
@@ -254,15 +256,15 @@ void main() {
     });
     await _queue(receipt: true);
 
-    await ExpenseSync.run(api);
-    final entry = (await ExpenseOutbox.entries()).single;
-    expect(entry.expenseId, 4);
+    await OutboxSync.run(api);
+    final entry = (await Outbox.entries()).single;
+    expect(entry.serverId, 4);
 
     receiptOnline = true;
-    final report = await ExpenseSync.run(api);
+    final report = await OutboxSync.run(api);
     expect(report.sent, 1);
     expect(posts, 1);
-    expect(await ExpenseOutbox.count(), 0);
+    expect(await Outbox.count(), 0);
   });
 
   test(
@@ -278,11 +280,11 @@ void main() {
       });
       await _queue(ownerId: 99);
 
-      await ExpenseSync.run(api);
+      await OutboxSync.run(api);
 
       expect(posts, 0);
-      expect(await ExpenseOutbox.count(), 1);
-      expect(await ExpenseOutbox.count(userId: 7), 0);
+      expect(await Outbox.count(), 1);
+      expect(await Outbox.count(userId: 7), 0);
     },
   );
 
@@ -295,7 +297,7 @@ void main() {
 
     await api.logout();
 
-    expect(await ExpenseOutbox.count(), 0);
+    expect(await Outbox.count(), 0);
   });
 
   test(
@@ -305,17 +307,17 @@ void main() {
       addTearDown(() async {
         if (await dir.exists()) await dir.delete(recursive: true);
       });
-      ExpenseOutbox.store = FileOutboxStore(() async => dir);
+      Outbox.store = FileOutboxStore(() async => dir);
       final entry = await _queue(receipt: true);
 
       // A fresh store over the same folder, as after the app restarts.
-      ExpenseOutbox.store = FileOutboxStore(() async => dir);
-      final restored = (await ExpenseOutbox.entries()).single;
+      Outbox.store = FileOutboxStore(() async => dir);
+      final restored = (await Outbox.entries()).single;
       expect(restored.id, entry.id);
       expect(restored.payload['description'], 'Cement');
-      expect(await ExpenseOutbox.receipt(restored), [1, 2, 3]);
+      expect(await Outbox.file(restored, 0), [1, 2, 3]);
 
-      await ExpenseOutbox.remove(entry.id);
+      await Outbox.remove(entry.id);
       expect(await dir.list().toList(), isEmpty);
     },
   );
@@ -394,13 +396,13 @@ void main() {
 
       expect(find.text('open'), findsOneWidget, reason: 'the form closed');
       expect(find.textContaining('Saved on this phone'), findsOneWidget);
-      final entries = await tester.runAsync(ExpenseOutbox.entries);
+      final entries = await tester.runAsync(Outbox.entries);
       expect(entries, hasLength(1));
       final entry = entries!.single;
       expect(entry.ownerId, 7);
       expect(entry.payload['description'], 'Cement');
       expect(entry.payload['project_id'], 8);
-      expect(entry.receiptName, 'receipt.jpg');
+      expect(entry.attachments, ['receipt.jpg']);
       expect(entry.summary['project'], 'Site A');
       expect(entry.summary['total'], '25.00');
       expect(tester.takeException(), isNull);
@@ -426,7 +428,7 @@ void main() {
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
 
-      expect(find.text('1 expense waiting to send'), findsOneWidget);
+      expect(find.text('1 item waiting to send'), findsOneWidget);
       expect(find.text('Sand delivery'), findsOneWidget);
       expect(find.text('Send now'), findsOneWidget);
 
@@ -435,8 +437,8 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('expense-outbox')), findsNothing);
-      expect(await tester.runAsync(ExpenseOutbox.count), 0);
+      expect(find.byKey(const Key('outbox-panel')), findsNothing);
+      expect(await tester.runAsync(Outbox.count), 0);
     });
   });
 }

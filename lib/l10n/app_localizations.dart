@@ -4796,7 +4796,7 @@ abstract class AppLocalizations {
   /// No description provided for @outboxWaiting.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 expense waiting to send} other{{count} expenses waiting to send}}'**
+  /// **'{count, plural, =1{1 item waiting to send} other{{count} items waiting to send}}'**
   String outboxWaiting(int count);
 
   /// No description provided for @outboxSendNow.
@@ -4808,13 +4808,13 @@ abstract class AppLocalizations {
   /// No description provided for @outboxSent.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 offline expense sent} other{{count} offline expenses sent}}'**
+  /// **'{count, plural, =1{1 item recorded offline was sent} other{{count} items recorded offline were sent}}'**
   String outboxSent(int count);
 
   /// No description provided for @outboxStillOffline.
   ///
   /// In en, this message translates to:
-  /// **'Still offline. Expenses will be sent when you are back online.'**
+  /// **'Still offline. They will be sent when you are back online.'**
   String get outboxStillOffline;
 
   /// No description provided for @outboxWaitingStatus.
@@ -4838,7 +4838,7 @@ abstract class AppLocalizations {
   /// No description provided for @outboxDeleteTitle.
   ///
   /// In en, this message translates to:
-  /// **'Delete this unsent expense?'**
+  /// **'Delete this unsent item?'**
   String get outboxDeleteTitle;
 
   /// No description provided for @outboxDeleteBody.
@@ -4856,7 +4856,7 @@ abstract class AppLocalizations {
   /// No description provided for @outboxSignOutWarning.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 expense recorded offline has not been sent yet. Signing out deletes it from this phone.} other{{count} expenses recorded offline have not been sent yet. Signing out deletes them from this phone.}}'**
+  /// **'{count, plural, =1{1 item recorded offline has not been sent yet. Signing out deletes it from this phone.} other{{count} items recorded offline have not been sent yet. Signing out deletes them from this phone.}}'**
   String outboxSignOutWarning(int count);
 
   /// No description provided for @outboxSignOutAnyway.
@@ -4864,6 +4864,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign out anyway'**
   String get outboxSignOutAnyway;
+
+  /// No description provided for @outboxPhotosPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved; photos still to send'**
+  String get outboxPhotosPending;
+
+  /// No description provided for @outboxMarkDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark done'**
+  String get outboxMarkDone;
+
+  /// No description provided for @outboxReopen.
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen'**
+  String get outboxReopen;
+
+  /// No description provided for @fieldFollowUps.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow-ups'**
+  String get fieldFollowUps;
+
+  /// No description provided for @fieldMyFollowUps.
+  ///
+  /// In en, this message translates to:
+  /// **'My follow-ups'**
+  String get fieldMyFollowUps;
+
+  /// No description provided for @fieldNoFollowUps.
+  ///
+  /// In en, this message translates to:
+  /// **'No follow-ups.'**
+  String get fieldNoFollowUps;
+
+  /// No description provided for @fieldNoMyFollowUps.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing assigned to you. Follow-ups given to you on any project appear here.'**
+  String get fieldNoMyFollowUps;
+
+  /// No description provided for @fieldAddFollowUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Add follow-up'**
+  String get fieldAddFollowUp;
+
+  /// No description provided for @fieldTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Task'**
+  String get fieldTask;
+
+  /// No description provided for @fieldNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes (optional)'**
+  String get fieldNotes;
+
+  /// No description provided for @fieldOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get fieldOwner;
+
+  /// No description provided for @fieldDueDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Due date (optional)'**
+  String get fieldDueDate;
+
+  /// No description provided for @fieldDue.
+  ///
+  /// In en, this message translates to:
+  /// **'Due {date}'**
+  String fieldDue(String date);
+
+  /// No description provided for @fieldOverdue.
+  ///
+  /// In en, this message translates to:
+  /// **'Overdue · due {date}'**
+  String fieldOverdue(String date);
+
+  /// No description provided for @fieldFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {name}'**
+  String fieldFrom(String name);
+
+  /// No description provided for @fieldDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get fieldDone;
+
+  /// No description provided for @fieldShowDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Show done'**
+  String get fieldShowDone;
+
+  /// No description provided for @fieldWillUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection. It will update when you are back online.'**
+  String get fieldWillUpdate;
+
+  /// No description provided for @fieldSiteNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Site notes'**
+  String get fieldSiteNotes;
+
+  /// No description provided for @fieldNoNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'No site notes yet. Record what happened on site, with photos.'**
+  String get fieldNoNotes;
+
+  /// No description provided for @fieldAddNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Add site note'**
+  String get fieldAddNote;
+
+  /// No description provided for @fieldNoteLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'What happened on site?'**
+  String get fieldNoteLabel;
+
+  /// No description provided for @fieldNoteHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Type @ and a person\'s full name to notify them. Notes also appear under Comments on the project\'s web page.'**
+  String get fieldNoteHelp;
+
+  /// No description provided for @fieldTakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get fieldTakePhoto;
+
+  /// No description provided for @fieldChoosePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose photo'**
+  String get fieldChoosePhoto;
+
+  /// No description provided for @fieldPhotoLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {count} photos per note.'**
+  String fieldPhotoLimit(int count);
+
+  /// No description provided for @fieldPhotoDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open the camera or photos. Check the app\'s permissions.'**
+  String get fieldPhotoDenied;
+
+  /// No description provided for @fieldPhotoCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 photo} other{{count} photos}}'**
+  String fieldPhotoCount(int count);
+
+  /// No description provided for @fieldRemovePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove photo'**
+  String get fieldRemovePhoto;
 }
 
 class _AppLocalizationsDelegate

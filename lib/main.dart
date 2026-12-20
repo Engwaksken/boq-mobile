@@ -20,7 +20,7 @@ import 'app_errors.dart';
 import 'json_utils.dart';
 import 'company_profile_page.dart';
 import 'connectivity_gate.dart';
-import 'expense_outbox.dart';
+import 'outbox.dart';
 import 'boq_share_actions.dart';
 import 'upload_compression.dart';
 import 'theme/app_theme.dart';
@@ -43,6 +43,7 @@ part 'screens/boq_review_locations.dart';
 part 'screens/proxy_subscriptions_page.dart';
 part 'screens/supplier_ratings_screens.dart';
 part 'screens/organisation_screens.dart';
+part 'screens/field_screens.dart';
 part 'screens/team_support_screens.dart';
 part 'screens/price_insights_screens.dart';
 
