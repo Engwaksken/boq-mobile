@@ -290,6 +290,7 @@ class SyncReport {
     this.refused = 0,
     this.waiting = 0,
     this.offline = false,
+    this.throttled = false,
   });
 
   final int sent;
@@ -302,6 +303,9 @@ class SyncReport {
 
   /// The round stopped because the server could not be reached.
   final bool offline;
+
+  /// The round stopped at the server's request limit (expenses per minute).
+  final bool throttled;
 }
 
 /// Sends offline expenses: when the app starts, when the connection comes back,
@@ -318,6 +322,7 @@ class ExpenseSync with WidgetsBindingObserver {
   final void Function(SyncReport report)? onSent;
 
   StreamSubscription<List<ConnectivityResult>>? _subscription;
+  Timer? _retry;
   static Future<SyncReport>? _running;
 
   void start() {
@@ -337,6 +342,7 @@ class ExpenseSync with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _subscription?.cancel();
+    _retry?.cancel();
   }
 
   @override
@@ -347,6 +353,11 @@ class ExpenseSync with WidgetsBindingObserver {
   Future<void> _round() async {
     final report = await run(api);
     if (report.sent > 0) onSent?.call(report);
+    // The server takes about 10 expenses a minute: carry on after a pause.
+    _retry?.cancel();
+    if (report.throttled) {
+      _retry = Timer(const Duration(seconds: 65), () => unawaited(_round()));
+    }
     if (!report.offline) {
       // Keep the project list fresh for the next offline expense.
       try {
@@ -370,6 +381,7 @@ class ExpenseSync with WidgetsBindingObserver {
     var sent = 0;
     var refused = 0;
     var offline = false;
+    var throttled = false;
     final userId = api.userId;
 
     final all = await ExpenseOutbox.store.all();
@@ -417,6 +429,7 @@ class ExpenseSync with WidgetsBindingObserver {
             status >= 500) {
           // No connection, slow or busy server, or signed out: try again later.
           offline = status == null || status == 408;
+          throttled = status == 429;
           await ExpenseOutbox.save(entry);
           break;
         }
@@ -439,6 +452,7 @@ class ExpenseSync with WidgetsBindingObserver {
       refused: refused,
       waiting: waiting,
       offline: offline,
+      throttled: throttled,
     );
   }
 }

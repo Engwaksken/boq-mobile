@@ -187,6 +187,30 @@ void main() {
     },
   );
 
+  test('stops at the request limit and reports it, keeping the rest', () async {
+    var posts = 0;
+    final api = await _api((r) async {
+      if (_isMe(r)) throw const SocketException('offline');
+      posts++;
+      if (posts > 1) return _json({'message': 'Too Many Attempts.'}, 429);
+      return _json({
+        'data': {'id': posts},
+      }, 201);
+    });
+    await _queue(description: 'One');
+    await _queue(description: 'Two');
+    await _queue(description: 'Three');
+
+    final report = await ExpenseSync.run(api);
+
+    expect(report.sent, 1);
+    expect(report.throttled, isTrue);
+    expect(posts, 2);
+    final left = await ExpenseOutbox.entries();
+    expect(left.map((e) => e.payload['description']), ['Two', 'Three']);
+    expect(left.every((e) => !e.failed), isTrue);
+  });
+
   test(
     'a refused expense keeps the reason and is skipped until Send now',
     () async {
