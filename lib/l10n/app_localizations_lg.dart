@@ -2661,8 +2661,8 @@ class AppLocalizationsLg extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count expenses waiting to send',
-      one: '1 expense waiting to send',
+      other: '$count items waiting to send',
+      one: '1 item waiting to send',
     );
     return '$_temp0';
   }
@@ -2675,15 +2675,15 @@ class AppLocalizationsLg extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count offline expenses sent',
-      one: '1 offline expense sent',
+      other: '$count items recorded offline were sent',
+      one: '1 item recorded offline was sent',
     );
     return '$_temp0';
   }
 
   @override
   String get outboxStillOffline =>
-      'Still offline. Expenses will be sent when you are back online.';
+      'Still offline. They will be sent when you are back online.';
 
   @override
   String get outboxWaitingStatus => 'Waiting for a connection';
@@ -2697,7 +2697,7 @@ class AppLocalizationsLg extends AppLocalizations {
   }
 
   @override
-  String get outboxDeleteTitle => 'Delete this unsent expense?';
+  String get outboxDeleteTitle => 'Delete this unsent item?';
 
   @override
   String get outboxDeleteBody =>
@@ -2713,13 +2713,121 @@ class AppLocalizationsLg extends AppLocalizations {
       count,
       locale: localeName,
       other:
-          '$count expenses recorded offline have not been sent yet. Signing out deletes them from this phone.',
+          '$count items recorded offline have not been sent yet. Signing out deletes them from this phone.',
       one:
-          '1 expense recorded offline has not been sent yet. Signing out deletes it from this phone.',
+          '1 item recorded offline has not been sent yet. Signing out deletes it from this phone.',
     );
     return '$_temp0';
   }
 
   @override
   String get outboxSignOutAnyway => 'Sign out anyway';
+
+  @override
+  String get outboxPhotosPending => 'Saved; photos still to send';
+
+  @override
+  String get outboxMarkDone => 'Mark done';
+
+  @override
+  String get outboxReopen => 'Reopen';
+
+  @override
+  String get fieldFollowUps => 'Follow-ups';
+
+  @override
+  String get fieldMyFollowUps => 'My follow-ups';
+
+  @override
+  String get fieldNoFollowUps => 'No follow-ups.';
+
+  @override
+  String get fieldNoMyFollowUps =>
+      'Nothing assigned to you. Follow-ups given to you on any project appear here.';
+
+  @override
+  String get fieldAddFollowUp => 'Add follow-up';
+
+  @override
+  String get fieldTask => 'Task';
+
+  @override
+  String get fieldNotes => 'Notes (optional)';
+
+  @override
+  String get fieldOwner => 'Owner';
+
+  @override
+  String get fieldDueDate => 'Due date (optional)';
+
+  @override
+  String fieldDue(String date) {
+    return 'Due $date';
+  }
+
+  @override
+  String fieldOverdue(String date) {
+    return 'Overdue · due $date';
+  }
+
+  @override
+  String fieldFrom(String name) {
+    return 'From $name';
+  }
+
+  @override
+  String get fieldDone => 'Done';
+
+  @override
+  String get fieldShowDone => 'Show done';
+
+  @override
+  String get fieldWillUpdate =>
+      'No connection. It will update when you are back online.';
+
+  @override
+  String get fieldSiteNotes => 'Site notes';
+
+  @override
+  String get fieldNoNotes =>
+      'No site notes yet. Record what happened on site, with photos.';
+
+  @override
+  String get fieldAddNote => 'Add site note';
+
+  @override
+  String get fieldNoteLabel => 'What happened on site?';
+
+  @override
+  String get fieldNoteHelp =>
+      'Type @ and a person\'s full name to notify them. Notes also appear under Comments on the project\'s web page.';
+
+  @override
+  String get fieldTakePhoto => 'Take photo';
+
+  @override
+  String get fieldChoosePhoto => 'Choose photo';
+
+  @override
+  String fieldPhotoLimit(int count) {
+    return 'Up to $count photos per note.';
+  }
+
+  @override
+  String get fieldPhotoDenied =>
+      'Couldn\'t open the camera or photos. Check the app\'s permissions.';
+
+  @override
+  String fieldPhotoCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos',
+      one: '1 photo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get fieldRemovePhoto => 'Remove photo';
 }

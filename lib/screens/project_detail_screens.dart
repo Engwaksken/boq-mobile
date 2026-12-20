@@ -328,6 +328,43 @@ class _ProjectDetailPageState extends State<ProjectDetailPage> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     SectionCard(
+                      title: l10n.fieldSiteNotes,
+                      icon: Icons.construction_outlined,
+                      children: [
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.sticky_note_2_outlined),
+                          title: Text(l10n.fieldSiteNotes),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => SiteNotesPage(
+                                api: api,
+                                projectId: project.id,
+                                projectName: project.name,
+                              ),
+                            ),
+                          ),
+                        ),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.task_alt),
+                          title: Text(l10n.fieldFollowUps),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => FollowUpsPage(
+                                api: api,
+                                projectId: project.id,
+                                projectName: project.name,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    SectionCard(
                       title: l10n.pdOverview,
                       icon: Icons.info_outline,
                       children: [

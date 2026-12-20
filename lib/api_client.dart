@@ -1,4 +1,4 @@
-import 'expense_outbox.dart';
+import 'outbox.dart';
 import 'offline_cache.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'app_errors.dart';
 import 'json_utils.dart';
 
+part 'field_api.dart';
 part 'organisation_api.dart';
 part 'price_insights_api.dart';
 
@@ -1364,7 +1365,7 @@ class ApiClient {
     await _clearAccess();
     // Saved offline copies and unsent expenses belong to this user only.
     await OfflineCache.clear();
-    await ExpenseOutbox.clear();
+    await Outbox.clear();
   }
 
   Future<List<NotificationItem>> getNotifications({

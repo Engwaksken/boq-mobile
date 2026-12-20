@@ -30,13 +30,13 @@ typedef _HomeDestination = ({
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
-  ExpenseSync? _expenseSync;
+  OutboxSync? _outboxSync;
 
   @override
   void initState() {
     super.initState();
-    // Sends expenses recorded offline: now, on reconnect and on resume.
-    _expenseSync = ExpenseSync(
+    // Sends what was recorded offline: now, on reconnect and on resume.
+    _outboxSync = OutboxSync(
       widget.api,
       onSent: (report) {
         if (!mounted) return;
@@ -53,7 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _expenseSync?.dispose();
+    _outboxSync?.dispose();
     super.dispose();
   }
 
@@ -258,6 +258,18 @@ class _HomeScreenState extends State<HomeScreen> {
                     );
                   },
                 ),
+              drawerTile(
+                icon: Icons.task_alt,
+                label: l10n.fieldMyFollowUps,
+                onTap: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => FollowUpsPage(api: widget.api),
+                    ),
+                  );
+                },
+              ),
               drawerTile(
                 icon: Icons.payments_outlined,
                 label: l10n.orgExpenses,
