@@ -1,3 +1,4 @@
+import 'offline_cache.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -60,14 +61,20 @@ class _GuardedClient extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final cacheable = OfflineCache.cacheable(request.method, request.url);
     final http.StreamedResponse response;
     try {
       response = await _inner.send(request).timeout(_timeoutFor(request.url));
     } on TimeoutException {
+      final saved = cacheable ? await _fromCache(request) : null;
+      if (saved != null) return saved;
       throw const ApiException(AppErrorMessages.timeout);
     } on ApiException {
       rethrow;
     } on Object catch (error) {
+      // Offline: show the last saved copy of this screen when there is one.
+      final saved = cacheable ? await _fromCache(request) : null;
+      if (saved != null) return saved;
       // SocketException / ClientException / TLS errors: never show raw text.
       throw ApiException(friendlyError(error));
     }
@@ -76,7 +83,37 @@ class _GuardedClient extends http.BaseClient {
     if (response.statusCode == 401 && !isLogin) {
       _onUnauthorized();
     }
+
+    if (cacheable && response.statusCode == 200) {
+      final bytes = await response.stream.toBytes();
+      await OfflineCache.save(request.url, bytes);
+      OfflineCache.servedFromCache.value = null;
+      return http.StreamedResponse(
+        Stream.value(bytes),
+        response.statusCode,
+        contentLength: bytes.length,
+        request: request,
+        headers: response.headers,
+        reasonPhrase: response.reasonPhrase,
+      );
+    }
     return response;
+  }
+
+  Future<http.StreamedResponse?> _fromCache(http.BaseRequest request) async {
+    final saved = await OfflineCache.load(request.url);
+    if (saved == null) return null;
+    OfflineCache.servedFromCache.value = saved.savedAt;
+    return http.StreamedResponse(
+      Stream.value(saved.body),
+      200,
+      contentLength: saved.body.length,
+      request: request,
+      headers: {
+        'content-type': 'application/json',
+        'x-offline-cache': saved.savedAt.toIso8601String(),
+      },
+    );
   }
 
   @override
@@ -101,6 +138,7 @@ class ApiClient {
   ]) {
     unawaited(_storage.delete(key: _tokenKey));
     unawaited(_clearAccess());
+    unawaited(OfflineCache.clear());
     _sessionExpired.add(message);
   }
 
@@ -1296,13 +1334,19 @@ class ApiClient {
   Future<void> logout() async {
     final token = await _storage.read(key: _tokenKey);
     if (token != null) {
-      await _httpClient.post(
-        Uri.parse('$baseUrl/auth/logout'),
-        headers: await _headers(),
-      );
+      try {
+        await _httpClient.post(
+          Uri.parse('$baseUrl/auth/logout'),
+          headers: await _headers(),
+        );
+      } on ApiException {
+        // Offline or server unreachable: still sign out on this device.
+      }
     }
     await _storage.delete(key: _tokenKey);
     await _clearAccess();
+    // Saved offline copies belong to this user only.
+    await OfflineCache.clear();
   }
 
   Future<List<NotificationItem>> getNotifications({

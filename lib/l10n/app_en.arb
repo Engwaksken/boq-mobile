@@ -44,6 +44,7 @@
   "hwHighest": "Highest",
   "hwAverage": "Average",
   "hwChange": "Change",
+  "connOfflineSaved": "You're offline. Showing saved screens; changes can't be sent until you reconnect.",
   "hwNoPreviousPrice": "No previous price",
   "hwDetails": "Details",
   "hwBrand": "Brand",

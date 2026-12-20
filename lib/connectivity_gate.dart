@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'api_client.dart';
+import 'offline_cache.dart';
 import 'l10n/app_localizations.dart';
 import 'theme/app_theme.dart';
 
@@ -20,6 +21,7 @@ class ConnectivityGate extends StatefulWidget {
     required this.child,
     this.connectivity,
     this.hostLookup,
+    this.hasSavedData,
   });
 
   final Widget child;
@@ -29,6 +31,9 @@ class ConnectivityGate extends StatefulWidget {
 
   /// Confirms real internet access (Wi-Fi can be connected with no internet).
   final Future<bool> Function()? hostLookup;
+
+  /// Whether screens were saved for offline reading (injectable for tests).
+  final Future<bool> Function()? hasSavedData;
 
   @override
   State<ConnectivityGate> createState() => _ConnectivityGateState();
@@ -40,6 +45,7 @@ class _ConnectivityGateState extends State<ConnectivityGate>
   StreamSubscription<List<ConnectivityResult>>? _subscription;
   bool _online = true;
   bool _checking = false;
+  bool _savedData = false;
 
   @override
   void initState() {
@@ -77,9 +83,14 @@ class _ConnectivityGateState extends State<ConnectivityGate>
       online = false;
     }
 
+    final saved = online
+        ? false
+        : await (widget.hasSavedData ?? OfflineCache.hasData)();
+
     if (!mounted) return;
     setState(() {
       _online = online;
+      _savedData = saved;
       _checking = false;
     });
   }
@@ -98,14 +109,73 @@ class _ConnectivityGateState extends State<ConnectivityGate>
 
   @override
   Widget build(BuildContext context) {
+    // With saved screens the app stays usable read-only behind a banner;
+    // without any, the full offline screen explains what to do.
     return Stack(
       children: [
         widget.child,
-        if (!_online)
+        if (!_online && _savedData)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            child: OfflineBanner(checking: _checking, onRetry: _check),
+          ),
+        if (!_online && !_savedData)
           Positioned.fill(
             child: NoInternetScreen(checking: _checking, onRetry: _check),
           ),
       ],
+    );
+  }
+}
+
+/// Shown over the app while offline when saved screens can still be read.
+class OfflineBanner extends StatelessWidget {
+  const OfflineBanner({super.key, required this.onRetry, this.checking = false});
+
+  final VoidCallback onRetry;
+  final bool checking;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n =
+        AppLocalizations.of(context) ??
+        lookupAppLocalizations(const Locale('en'));
+    return Material(
+      color: AppColors.warning,
+      child: SafeArea(
+        bottom: false,
+        child: Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.cloud_off_rounded, color: Colors.white),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: ValueListenableBuilder<DateTime?>(
+                    valueListenable: OfflineCache.servedFromCache,
+                    builder: (context, savedAt, _) => Text(
+                      l10n.connOfflineSaved,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: checking ? null : onRetry,
+                  style: TextButton.styleFrom(foregroundColor: Colors.white),
+                  child: Text(l10n.retry),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

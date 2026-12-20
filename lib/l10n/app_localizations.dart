@@ -320,6 +320,12 @@ abstract class AppLocalizations {
   /// **'Change'**
   String get hwChange;
 
+  /// No description provided for @connOfflineSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Showing saved screens; changes can\'t be sent until you reconnect.'**
+  String get connOfflineSaved;
+
   /// No description provided for @hwNoPreviousPrice.
   ///
   /// In en, this message translates to:

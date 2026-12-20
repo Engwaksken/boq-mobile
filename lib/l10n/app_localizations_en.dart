@@ -142,6 +142,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hwChange => 'Change';
 
   @override
+  String get connOfflineSaved =>
+      'You\'re offline. Showing saved screens; changes can\'t be sent until you reconnect.';
+
+  @override
   String get hwNoPreviousPrice => 'No previous price';
 
   @override

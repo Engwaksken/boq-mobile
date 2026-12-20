@@ -142,6 +142,10 @@ class AppLocalizationsLg extends AppLocalizations {
   String get hwChange => 'Change';
 
   @override
+  String get connOfflineSaved =>
+      'Toli ku mutimbagano. Tulaga ebyaterekebwa; enkyukakyuka tezisobola kuweerezebwa okutuusa ng\'oddamu okweyunga.';
+
+  @override
   String get hwNoPreviousPrice => 'Tewali bbeeyi ya mabega';
 
   @override

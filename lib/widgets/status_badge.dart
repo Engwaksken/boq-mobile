@@ -12,39 +12,72 @@ enum StatusTone {
   neutral;
 
   /// Best-effort mapping from backend status strings to a tone.
+  /// Keep in step with boq-system/resources/views/components/ui/status.blade.php
+  /// so web and mobile show the same colour for the same status.
   static StatusTone forStatus(String? status) {
     final value = (status ?? '').toLowerCase().trim();
     switch (value) {
       case 'active':
-      case 'approved':
       case 'paid':
-      case 'completed':
-      case 'complete':
       case 'success':
       case 'successful':
+      case 'completed':
+      case 'complete':
+      case 'approved':
       case 'verified':
+      case 'accepted':
+      case 'priced':
       case 'processed':
+      case 'enabled':
       case 'published':
+      case 'ready':
+      case 'done':
+      case 'analysed':
+      case 'analyzed':
+      case 'succeeded':
         return StatusTone.success;
-      case 'planning':
       case 'pending':
-      case 'review':
-      case 'in_review':
-      case 'submitted':
       case 'processing':
       case 'queued':
-      case 'warning':
+      case 'running':
+      case 'on_hold':
+      case 'on-hold':
       case 'trial':
+      case 'trialing':
+      case 'draft':
+      case 'in_review':
+      case 'review':
+      case 'planning':
+      case 'pending_payment':
+      case 'awaiting_payment':
+      case 'partial':
+      case 'importing':
+      case 'under_review':
+      case 'completed_with_errors':
+      case 'grace':
+      case 'warning':
         return StatusTone.warning;
-      case 'failed':
-      case 'rejected':
       case 'cancelled':
       case 'canceled':
+      case 'failed':
+      case 'rejected':
       case 'expired':
-      case 'error':
+      case 'overdue':
       case 'inactive':
+      case 'disabled':
+      case 'error':
+      case 'refunded':
+      case 'suspended':
+      case 'blocked':
+      case 'abandoned':
         return StatusTone.danger;
       case 'info':
+      case 'new':
+      case 'sent':
+      case 'submitted':
+      case 'uploaded':
+      case 'extracted':
+      case 'reviewed':
         return StatusTone.info;
       default:
         return StatusTone.neutral;
