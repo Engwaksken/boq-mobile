@@ -73,6 +73,29 @@ class _AccountPageState extends State<AccountPage> {
   }
 
   Future<void> _signOut() async {
+    // Expenses recorded offline are deleted on sign-out: say so first.
+    final unsent = await ExpenseOutbox.count(userId: widget.api.userId);
+    if (unsent > 0) {
+      if (!mounted) return;
+      final l = widget.l10n;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          content: Text(l.outboxSignOutWarning(unsent)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.outboxSignOutAnyway),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    }
     await widget.api.logout();
     widget.onSignedOut();
   }

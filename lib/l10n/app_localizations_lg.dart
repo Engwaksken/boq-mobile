@@ -142,6 +142,10 @@ class AppLocalizationsLg extends AppLocalizations {
   String get hwChange => 'Change';
 
   @override
+  String get connOfflineSaved =>
+      'Toli ku mutimbagano. Tulaga ebyaterekebwa; enkyukakyuka tezisobola kuweerezebwa okutuusa ng\'oddamu okweyunga.';
+
+  @override
   String get hwNoPreviousPrice => 'Tewali bbeeyi ya mabega';
 
   @override
@@ -2647,4 +2651,75 @@ class AppLocalizationsLg extends AppLocalizations {
   String piQty(String quantity, String unit) {
     return 'Omuwendo $quantity $unit';
   }
+
+  @override
+  String get outboxSavedOnPhone =>
+      'No connection. Saved on this phone; it will be sent when you are back online.';
+
+  @override
+  String outboxWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count expenses waiting to send',
+      one: '1 expense waiting to send',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outboxSendNow => 'Send now';
+
+  @override
+  String outboxSent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count offline expenses sent',
+      one: '1 offline expense sent',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outboxStillOffline =>
+      'Still offline. Expenses will be sent when you are back online.';
+
+  @override
+  String get outboxWaitingStatus => 'Waiting for a connection';
+
+  @override
+  String get outboxReceiptPending => 'Saved; receipt still to send';
+
+  @override
+  String outboxRefused(String reason) {
+    return 'Not accepted: $reason';
+  }
+
+  @override
+  String get outboxDeleteTitle => 'Delete this unsent expense?';
+
+  @override
+  String get outboxDeleteBody =>
+      'It has not reached the server and will be lost.';
+
+  @override
+  String get outboxReceiptAttached =>
+      'Receipt attached. It can\'t be read without a connection, so enter the details yourself; the receipt is sent with the expense.';
+
+  @override
+  String outboxSignOutWarning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count expenses recorded offline have not been sent yet. Signing out deletes them from this phone.',
+      one:
+          '1 expense recorded offline has not been sent yet. Signing out deletes it from this phone.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get outboxSignOutAnyway => 'Sign out anyway';
 }

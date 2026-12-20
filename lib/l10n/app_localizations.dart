@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -319,6 +316,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change'**
   String get hwChange;
+
+  /// No description provided for @connOfflineSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re offline. Showing saved screens; changes can\'t be sent until you reconnect.'**
+  String get connOfflineSaved;
 
   /// No description provided for @hwNoPreviousPrice.
   ///
@@ -4783,6 +4786,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Qty {quantity} {unit}'**
   String piQty(String quantity, String unit);
+
+  /// No description provided for @outboxSavedOnPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'No connection. Saved on this phone; it will be sent when you are back online.'**
+  String get outboxSavedOnPhone;
+
+  /// No description provided for @outboxWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 expense waiting to send} other{{count} expenses waiting to send}}'**
+  String outboxWaiting(int count);
+
+  /// No description provided for @outboxSendNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Send now'**
+  String get outboxSendNow;
+
+  /// No description provided for @outboxSent.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 offline expense sent} other{{count} offline expenses sent}}'**
+  String outboxSent(int count);
+
+  /// No description provided for @outboxStillOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Still offline. Expenses will be sent when you are back online.'**
+  String get outboxStillOffline;
+
+  /// No description provided for @outboxWaitingStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for a connection'**
+  String get outboxWaitingStatus;
+
+  /// No description provided for @outboxReceiptPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved; receipt still to send'**
+  String get outboxReceiptPending;
+
+  /// No description provided for @outboxRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'Not accepted: {reason}'**
+  String outboxRefused(String reason);
+
+  /// No description provided for @outboxDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this unsent expense?'**
+  String get outboxDeleteTitle;
+
+  /// No description provided for @outboxDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It has not reached the server and will be lost.'**
+  String get outboxDeleteBody;
+
+  /// No description provided for @outboxReceiptAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt attached. It can\'t be read without a connection, so enter the details yourself; the receipt is sent with the expense.'**
+  String get outboxReceiptAttached;
+
+  /// No description provided for @outboxSignOutWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 expense recorded offline has not been sent yet. Signing out deletes it from this phone.} other{{count} expenses recorded offline have not been sent yet. Signing out deletes them from this phone.}}'**
+  String outboxSignOutWarning(int count);
+
+  /// No description provided for @outboxSignOutAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out anyway'**
+  String get outboxSignOutAnyway;
 }
 
 class _AppLocalizationsDelegate

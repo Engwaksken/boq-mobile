@@ -30,6 +30,32 @@ typedef _HomeDestination = ({
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
+  ExpenseSync? _expenseSync;
+
+  @override
+  void initState() {
+    super.initState();
+    // Sends expenses recorded offline: now, on reconnect and on resume.
+    _expenseSync = ExpenseSync(
+      widget.api,
+      onSent: (report) {
+        if (!mounted) return;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              AppLocalizations.of(context)!.outboxSent(report.sent),
+            ),
+          ),
+        );
+      },
+    )..start();
+  }
+
+  @override
+  void dispose() {
+    _expenseSync?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

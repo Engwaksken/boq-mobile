@@ -194,6 +194,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
                     _reload();
                   },
                 ),
+                ExpenseOutboxPanel(api: widget.api, onSent: _reload),
                 FutureBuilder<List<Map<String, dynamic>>>(
                   future: _projects,
                   builder: (context, snapshot) {
@@ -253,6 +254,154 @@ class _ExpensesPageState extends State<ExpensesPage> {
   }
 }
 
+/// Expenses recorded offline and not yet sent, with "Send now" and delete.
+/// Hidden when nothing is waiting.
+class ExpenseOutboxPanel extends StatefulWidget {
+  const ExpenseOutboxPanel({super.key, required this.api, this.onSent});
+  final ApiClient api;
+  final VoidCallback? onSent;
+
+  @override
+  State<ExpenseOutboxPanel> createState() => _ExpenseOutboxPanelState();
+}
+
+class _ExpenseOutboxPanelState extends State<ExpenseOutboxPanel> {
+  late Future<List<OutboxEntry>> _entries = _load();
+  bool _sending = false;
+
+  Future<List<OutboxEntry>> _load() =>
+      ExpenseOutbox.entries(userId: widget.api.userId);
+
+  void _changed() {
+    if (!mounted) return;
+    final entries = _load();
+    setState(() {
+      _entries = entries;
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    ExpenseOutbox.changes.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    ExpenseOutbox.changes.removeListener(_changed);
+    super.dispose();
+  }
+
+  Future<void> _sendNow() async {
+    final l = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _sending = true);
+    try {
+      final report = await ExpenseSync.run(widget.api, retryRefused: true);
+      if (report.sent > 0) {
+        widget.onSent?.call();
+        messenger.showSnackBar(
+          SnackBar(content: Text(l.outboxSent(report.sent))),
+        );
+      } else if (report.offline) {
+        messenger.showSnackBar(SnackBar(content: Text(l.outboxStillOffline)));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _delete(OutboxEntry entry) async {
+    final l = AppLocalizations.of(context)!;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.outboxDeleteTitle),
+        content: Text(l.outboxDeleteBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l.commonDelete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await ExpenseOutbox.remove(entry.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final scheme = Theme.of(context).colorScheme;
+    return FutureBuilder<List<OutboxEntry>>(
+      future: _entries,
+      builder: (context, snapshot) {
+        final entries = snapshot.data ?? const <OutboxEntry>[];
+        if (entries.isEmpty) return const SizedBox.shrink();
+        return Card(
+          key: const Key('expense-outbox'),
+          margin: const EdgeInsets.only(bottom: 12),
+          color: scheme.secondaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.cloud_upload_outlined),
+                  title: Text(l.outboxWaiting(entries.length)),
+                  trailing: _sending
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : TextButton(
+                          onPressed: _sendNow,
+                          child: Text(l.outboxSendNow),
+                        ),
+                ),
+                for (final entry in entries)
+                  ListTile(
+                    dense: true,
+                    title: Text(
+                      '${entry.summary['description'] ?? ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      '${entry.summary['project'] ?? ''} · '
+                      '${entry.summary['purchase_date'] ?? ''} · '
+                      '${entry.summary['currency'] ?? ''} ${entry.summary['total'] ?? ''}\n'
+                      '${entry.failed
+                          ? l.outboxRefused(entry.error!)
+                          : entry.expenseId != null
+                          ? l.outboxReceiptPending
+                          : l.outboxWaitingStatus}',
+                      style: entry.failed
+                          ? TextStyle(color: scheme.error)
+                          : null,
+                    ),
+                    isThreeLine: true,
+                    trailing: IconButton(
+                      tooltip: l.commonDelete,
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: _sending ? null : () => _delete(entry),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class ExpenseFormPage extends StatefulWidget {
   const ExpenseFormPage({super.key, required this.api, this.expense});
   final ApiClient api;
@@ -279,7 +428,11 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
   bool _loadingBoqs = false;
   bool _loadingBoqItems = false;
   PlatformFile? _receipt;
+
+  /// The receipt was attached offline, without reading its details.
+  bool _receiptUnread = false;
   List<String> _warnings = [];
+  List<Map<String, dynamic>> _projectList = [];
   int? _savedExpenseId;
 
   /// Options offered by the record-expense payment method dropdown.
@@ -325,13 +478,24 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
       if (file.bytes == null) {
         throw ApiException(context.tr.orgFileUnreadable);
       }
-      final data = await widget.api.extractExpenseReceipt(
-        file.bytes!,
-        file.name,
-      );
+      final Map<String, dynamic> data;
+      try {
+        data = await widget.api.extractExpenseReceipt(file.bytes!, file.name);
+      } on ApiException catch (e) {
+        if (e.statusCode != null || widget.expense != null) rethrow;
+        // Offline: keep the receipt so it is sent with the expense later.
+        if (!mounted) return;
+        setState(() {
+          _receipt = file;
+          _receiptUnread = true;
+          _warnings = [];
+        });
+        return;
+      }
       if (!mounted) return;
       setState(() {
         _receipt = file;
+        _receiptUnread = false;
         for (final key in [
           'supplier',
           'purchase_date',
@@ -511,6 +675,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
         } else if (_firstBoqItem != null) {
           payload['boq_item_id'] = _firstBoqItem;
         }
+        _pendingPayload = payload;
         final saved = await widget.api.saveExpense(
           payload,
           id: widget.expense == null ? null : _orgId(widget.expense!['id']),
@@ -525,11 +690,67 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
         );
       }
       if (mounted) Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      // No connection (or it timed out): keep a new expense on the phone.
+      if (e.statusCode == null &&
+          widget.expense == null &&
+          _pendingPayload != null) {
+        if (await _keepOffline()) return;
+      }
+      if (mounted) _orgError(context, e);
     } on Object catch (e) {
       if (mounted) _orgError(context, e);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Map<String, dynamic>? _pendingPayload;
+
+  /// Queues the expense (or, when it was already saved, just its receipt) to be
+  /// sent once the phone is back online, then closes the form.
+  Future<bool> _keepOffline() async {
+    final payload = _pendingPayload!;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final l = AppLocalizations.of(context)!;
+    final lines = payload['items'] is List
+        ? (payload['items'] as List).cast<Map<String, dynamic>>()
+        : [payload];
+    final total = lines.fold<double>(
+      0,
+      (sum, line) =>
+          sum +
+          (double.tryParse('${line['quantity']}') ?? 0) *
+              (double.tryParse('${line['rate']}') ?? 0),
+    );
+    final project = _projectList
+        .where((p) => _orgId(p['id']) == _project)
+        .map((p) => '${p['name']}')
+        .firstOrNull;
+    try {
+      await ExpenseOutbox.add(
+        payload: payload,
+        ownerId: widget.api.userId,
+        expenseId: _savedExpenseId,
+        receipt: _receipt?.bytes,
+        receiptName: _receipt?.name,
+        summary: {
+          'project': project ?? '${l.orgProject} #$_project',
+          'description': '${lines.first['description']}',
+          'total': total.toStringAsFixed(2),
+          'currency': '${payload['currency']}',
+          'purchase_date': '${payload['purchase_date']}',
+          if (_savedExpenseId == null && lines.length > 1)
+            'lines': lines.length,
+        },
+      );
+    } on Object {
+      return false;
+    }
+    if (!mounted) return true;
+    Navigator.of(context).pop();
+    messenger?.showSnackBar(SnackBar(content: Text(l.outboxSavedOnPhone)));
+    return true;
   }
 
   Widget _field(
@@ -595,19 +816,16 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
           for (final method in options)
             DropdownMenuItem<String>(
               value: method,
-              child: Text(
-                switch (method) {
-                  'Cash' => l.orgPayCash,
-                  'Mobile Money' => l.orgPayMobileMoney,
-                  'Bank Transfer' => l.orgPayBankTransfer,
-                  'Cheque' => l.orgPayCheque,
-                  'Card' => l.orgPayCard,
-                  'Credit' => l.orgPayCredit,
-                  'Other' => l.orgPayOther,
-                  _ => method,
-                },
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(switch (method) {
+                'Cash' => l.orgPayCash,
+                'Mobile Money' => l.orgPayMobileMoney,
+                'Bank Transfer' => l.orgPayBankTransfer,
+                'Cheque' => l.orgPayCheque,
+                'Card' => l.orgPayCard,
+                'Credit' => l.orgPayCredit,
+                'Other' => l.orgPayOther,
+                _ => method,
+              }, overflow: TextOverflow.ellipsis),
             ),
         ],
         onChanged: _busy || _savedExpenseId != null
@@ -802,6 +1020,7 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final projects = [...snapshot.data!];
+          _projectList = projects;
           if (widget.expense != null &&
               !projects.any((p) => _orgId(p['id']) == _project)) {
             projects.add({
@@ -832,7 +1051,11 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
                   ),
                   if (_receipt != null) ...[
                     Text(_receipt!.name),
-                    Text(l.orgReviewExtraction),
+                    Text(
+                      _receiptUnread
+                          ? l.outboxReceiptAttached
+                          : l.orgReviewExtraction,
+                    ),
                     for (final warning in _warnings) Text(warning),
                   ],
                   const SizedBox(height: 16),
@@ -1101,9 +1324,7 @@ class _ExpenseDetailPageState extends State<ExpenseDetailPage> {
                       '${jsonString(item['total'])}',
                     ),
                   ),
-              Text(
-                '${l.orgPaymentMethod}: ${jsonString(e['payment_method'])}',
-              ),
+              Text('${l.orgPaymentMethod}: ${jsonString(e['payment_method'])}'),
               if (!jsonBool(e['is_planned']))
                 Text('${l.orgExplanation}: ${jsonString(e['explanation'])}'),
               TextButton.icon(

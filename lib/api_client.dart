@@ -1,3 +1,5 @@
+import 'expense_outbox.dart';
+import 'offline_cache.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -60,14 +62,20 @@ class _GuardedClient extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final cacheable = OfflineCache.cacheable(request.method, request.url);
     final http.StreamedResponse response;
     try {
       response = await _inner.send(request).timeout(_timeoutFor(request.url));
     } on TimeoutException {
+      final saved = cacheable ? await _fromCache(request) : null;
+      if (saved != null) return saved;
       throw const ApiException(AppErrorMessages.timeout);
     } on ApiException {
       rethrow;
     } on Object catch (error) {
+      // Offline: show the last saved copy of this screen when there is one.
+      final saved = cacheable ? await _fromCache(request) : null;
+      if (saved != null) return saved;
       // SocketException / ClientException / TLS errors: never show raw text.
       throw ApiException(friendlyError(error));
     }
@@ -76,7 +84,37 @@ class _GuardedClient extends http.BaseClient {
     if (response.statusCode == 401 && !isLogin) {
       _onUnauthorized();
     }
+
+    if (cacheable && response.statusCode == 200) {
+      final bytes = await response.stream.toBytes();
+      await OfflineCache.save(request.url, bytes);
+      OfflineCache.servedFromCache.value = null;
+      return http.StreamedResponse(
+        Stream.value(bytes),
+        response.statusCode,
+        contentLength: bytes.length,
+        request: request,
+        headers: response.headers,
+        reasonPhrase: response.reasonPhrase,
+      );
+    }
     return response;
+  }
+
+  Future<http.StreamedResponse?> _fromCache(http.BaseRequest request) async {
+    final saved = await OfflineCache.load(request.url);
+    if (saved == null) return null;
+    OfflineCache.servedFromCache.value = saved.savedAt;
+    return http.StreamedResponse(
+      Stream.value(saved.body),
+      200,
+      contentLength: saved.body.length,
+      request: request,
+      headers: {
+        'content-type': 'application/json',
+        'x-offline-cache': saved.savedAt.toIso8601String(),
+      },
+    );
   }
 
   @override
@@ -101,6 +139,7 @@ class ApiClient {
   ]) {
     unawaited(_storage.delete(key: _tokenKey));
     unawaited(_clearAccess());
+    unawaited(OfflineCache.clear());
     _sessionExpired.add(message);
   }
 
@@ -115,6 +154,7 @@ class ApiClient {
   static const _permissionsKey = 'auth_permissions';
   static const _rolesKey = 'auth_roles';
   static const _organisationKey = 'auth_has_organisation';
+  static const _userIdKey = 'auth_user_id';
 
   late final http.Client _httpClient;
   final FlutterSecureStorage _storage;
@@ -124,6 +164,13 @@ class ApiClient {
   Set<String> _permissions = <String>{};
   Set<String> _roles = <String>{};
   bool _hasOrganisation = false;
+  int? _userId;
+
+  /// The signed-in user's id, when known (offline expenses are tied to it).
+  int? get userId => _userId;
+
+  /// Whether the account belongs to an organisation (needed to record expenses).
+  bool get hasOrganisation => _hasOrganisation;
 
   /// True when a permission/role payload has been seen for this session.
   bool _accessLoaded = false;
@@ -194,6 +241,7 @@ class ApiClient {
         .map((role) => '${role['slug'] ?? ''}');
     final organisation = user['organisation'];
     final hasOrganisation = organisation is Map && organisation['id'] != null;
+    _userId = jsonIntOrNull(user['id']) ?? _userId;
     _applyAccess(
       permissions: _stringList(data['permissions']),
       roles: roles,
@@ -212,12 +260,17 @@ class ApiClient {
       key: _organisationKey,
       value: _hasOrganisation ? 'true' : 'false',
     );
+    if (_userId != null) {
+      await _storage.write(key: _userIdKey, value: '$_userId');
+    }
   }
 
   Future<void> _loadStoredAccess() async {
     final permissions = await _storage.read(key: _permissionsKey);
     final roles = await _storage.read(key: _rolesKey);
     final organisation = await _storage.read(key: _organisationKey);
+    _userId =
+        int.tryParse(await _storage.read(key: _userIdKey) ?? '') ?? _userId;
     _applyAccess(
       permissions: _storedStringList(permissions),
       roles: _storedStringList(roles),
@@ -232,6 +285,8 @@ class ApiClient {
       hasOrganisation: false,
     );
     _accessLoaded = false;
+    _userId = null;
+    await _storage.delete(key: _userIdKey);
     await _storage.delete(key: _permissionsKey);
     await _storage.delete(key: _rolesKey);
     await _storage.delete(key: _organisationKey);
@@ -1296,13 +1351,20 @@ class ApiClient {
   Future<void> logout() async {
     final token = await _storage.read(key: _tokenKey);
     if (token != null) {
-      await _httpClient.post(
-        Uri.parse('$baseUrl/auth/logout'),
-        headers: await _headers(),
-      );
+      try {
+        await _httpClient.post(
+          Uri.parse('$baseUrl/auth/logout'),
+          headers: await _headers(),
+        );
+      } on ApiException {
+        // Offline or server unreachable: still sign out on this device.
+      }
     }
     await _storage.delete(key: _tokenKey);
     await _clearAccess();
+    // Saved offline copies and unsent expenses belong to this user only.
+    await OfflineCache.clear();
+    await ExpenseOutbox.clear();
   }
 
   Future<List<NotificationItem>> getNotifications({
@@ -2985,6 +3047,7 @@ class PriceHistorySummary {
   final double lowest;
   final double highest;
   final double average;
+
   /// Null when there is no previous price (no baseline), never a fake 0.
   final double? change;
   final double? changePercent;
