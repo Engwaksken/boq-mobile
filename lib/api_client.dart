@@ -1,3 +1,4 @@
+import 'expense_outbox.dart';
 import 'offline_cache.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -153,6 +154,7 @@ class ApiClient {
   static const _permissionsKey = 'auth_permissions';
   static const _rolesKey = 'auth_roles';
   static const _organisationKey = 'auth_has_organisation';
+  static const _userIdKey = 'auth_user_id';
 
   late final http.Client _httpClient;
   final FlutterSecureStorage _storage;
@@ -162,6 +164,13 @@ class ApiClient {
   Set<String> _permissions = <String>{};
   Set<String> _roles = <String>{};
   bool _hasOrganisation = false;
+  int? _userId;
+
+  /// The signed-in user's id, when known (offline expenses are tied to it).
+  int? get userId => _userId;
+
+  /// Whether the account belongs to an organisation (needed to record expenses).
+  bool get hasOrganisation => _hasOrganisation;
 
   /// True when a permission/role payload has been seen for this session.
   bool _accessLoaded = false;
@@ -232,6 +241,7 @@ class ApiClient {
         .map((role) => '${role['slug'] ?? ''}');
     final organisation = user['organisation'];
     final hasOrganisation = organisation is Map && organisation['id'] != null;
+    _userId = jsonIntOrNull(user['id']) ?? _userId;
     _applyAccess(
       permissions: _stringList(data['permissions']),
       roles: roles,
@@ -250,12 +260,17 @@ class ApiClient {
       key: _organisationKey,
       value: _hasOrganisation ? 'true' : 'false',
     );
+    if (_userId != null) {
+      await _storage.write(key: _userIdKey, value: '$_userId');
+    }
   }
 
   Future<void> _loadStoredAccess() async {
     final permissions = await _storage.read(key: _permissionsKey);
     final roles = await _storage.read(key: _rolesKey);
     final organisation = await _storage.read(key: _organisationKey);
+    _userId =
+        int.tryParse(await _storage.read(key: _userIdKey) ?? '') ?? _userId;
     _applyAccess(
       permissions: _storedStringList(permissions),
       roles: _storedStringList(roles),
@@ -270,6 +285,8 @@ class ApiClient {
       hasOrganisation: false,
     );
     _accessLoaded = false;
+    _userId = null;
+    await _storage.delete(key: _userIdKey);
     await _storage.delete(key: _permissionsKey);
     await _storage.delete(key: _rolesKey);
     await _storage.delete(key: _organisationKey);
@@ -1345,8 +1362,9 @@ class ApiClient {
     }
     await _storage.delete(key: _tokenKey);
     await _clearAccess();
-    // Saved offline copies belong to this user only.
+    // Saved offline copies and unsent expenses belong to this user only.
     await OfflineCache.clear();
+    await ExpenseOutbox.clear();
   }
 
   Future<List<NotificationItem>> getNotifications({
@@ -3029,6 +3047,7 @@ class PriceHistorySummary {
   final double lowest;
   final double highest;
   final double average;
+
   /// Null when there is no previous price (no baseline), never a fake 0.
   final double? change;
   final double? changePercent;
